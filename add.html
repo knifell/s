@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Подать объявление - OshEstate</title>
+    <link rel="stylesheet" href="style_main.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Firebase SDK (Compat version for old-style usage) -->
+    <script>if(localStorage.getItem('oshe_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');</script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+</head>
+<body data-page="add">
+
+    <div id="toast-container"></div>
+
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">Osh<span>Estate</span></a>
+            <ul class="nav-links" id="nav-links-container">
+                <li><a href="index.html">Главная</a></li>
+                <li><a href="buy.html">Купить</a></li>
+                <li><a href="rent.html">Снять</a></li>
+                <li><a href="land.html">Участки</a></li>
+                <li><a href="commerce.html">Коммерция</a></li>
+                <li><a href="login.html">Войти</a></li>
+                <li><a href="register.html" class="btn-login">Регистрация</a></li>
+            </ul>
+            <button id="darkModeToggle" class="dark-mode-btn" aria-label="Переключить тему"><i class="fas fa-moon"></i></button>
+            <div class="menu-toggle"><i class="fas fa-bars"></i></div>
+        </div>
+    </nav>
+
+    <div class="container section">
+        <!-- БЛОК ДЛЯ НЕАВТОРИЗОВАННЫХ ПОЛЬЗОВАТЕЛЕЙ -->
+        <div id="notAuthBlock" class="auth-required-block">
+            <i class="fas fa-lock auth-required-icon"></i>
+            <h2 class="auth-required-title">Требуется авторизация</h2>
+            <p class="auth-required-text">Для размещения объявления необходимо войти в аккаунт или зарегистрироваться</p>
+            <div class="auth-required-actions">
+                <a href="login.html" class="btn-submit auth-required-btn">
+                    <i class="fas fa-sign-in-alt icon-gap"></i>Войти
+                </a>
+                <a href="register.html" class="btn-submit auth-required-btn auth-required-btn-secondary">
+                    <i class="fas fa-user-plus icon-gap"></i>Зарегистрироваться
+                </a>
+            </div>
+        </div>
+
+        <!-- ФОРМА ДЛЯ АВТОРИЗОВАННЫХ ПОЛЬЗОВАТЕЛЕЙ -->
+        <div id="authBlock" style="display: none;">
+            <!-- СОВЕТЫ ДЛЯ ДОБАВЛЕНИЯ ОБЪЯВЛЕНИЯ -->
+            <div class="tips-block">
+                <h3 class="tips-title"><i class="fas fa-lightbulb tips-icon"></i>Советы для успешного объявления:</h3>
+                <ul class="tips-list">
+                    <li class="tips-item"><i class="fas fa-check-circle tips-check"></i> <strong>Четкие фото:</strong> Загрузи 3-5 качественных фотографий - объявления с фото в 5 раз привлекательнее</li>
+                    <li class="tips-item"><i class="fas fa-check-circle tips-check"></i> <strong>Точный адрес:</strong> Указав правильный адрес, покупатели смогут увидеть объект на карте</li>
+                    <li class="tips-item"><i class="fas fa-check-circle tips-check"></i> <strong>Полное описание:</strong> Опиши все преимущества: новый ремонт, парковка, рядом школа и т.д.</li>
+                    <li class="tips-item"><i class="fas fa-check-circle tips-check"></i> <strong>Реальная цена:</strong> Проверь рыночные цены - неправильная цена отпугнет покупателей</li>
+                    <li class="tips-item"><i class="fas fa-check-circle tips-check"></i> <strong>Актуальный контакт:</strong> Убедись что номер телефона правильный - это главное для связи</li>
+                </ul>
+            </div>
+
+            <div class="card-style add-ad-card">
+                <h2 class="centered-title">Новое объявление</h2>
+                <p class="centered-subtitle">Бесплатное размещение за 1 минуту</p>
+
+                <form id="createAdForm">
+                    
+                    <div class="form-group">
+                        <label>Тип сделки</label>
+                        <div class="radio-group">
+                            <label class="radio-btn">
+                                <input type="radio" name="dealType" value="sale" checked>
+                                <span>Продажа</span>
+                            </label>
+                            <label class="radio-btn">
+                                <input type="radio" name="dealType" value="rent">
+                                <span>Аренда</span>
+                            </label>
+                        </div>
+                    </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Категория</label>
+                        <select id="inputType">
+                            <option value="flat">Квартира</option>
+                            <option value="house">Дом</option>
+                            <option value="land">Участок</option>
+                            <option value="commerce">Коммерция</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="roomsGroup">
+                        <label>Комнат</label>
+                        <input type="number" id="inputRooms" value="1" min="1">
+                    </div>
+                </div>
+
+                <!-- Дополнительные поля для квартир и домов -->
+                <div id="flatHouseFields" style="display:none;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Этаж</label>
+                            <input type="number" id="inputFloor" min="1" placeholder="Напр: 3">
+                        </div>
+                        <div class="form-group">
+                            <label>Этажей в доме</label>
+                            <input type="number" id="inputTotalFloors" min="1" placeholder="Напр: 9">
+                        </div>
+                        <div class="form-group">
+                            <label>Мебель</label>
+                            <select id="inputFurniture">
+                                <option value="">Не указано</option>
+                                <option value="yes">С мебелью</option>
+                                <option value="no">Без мебели</option>
+                                <option value="partial">Частично</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Дополнительные поля для участков -->
+                <div id="landFields" style="display:none;">
+                    <div class="form-group">
+                        <label>Назначение участка</label>
+                        <select id="inputLandPurpose">
+                            <option value="">Не указано</option>
+                            <option value="izhs">ИЖС (под жилой дом)</option>
+                            <option value="dacha">Дача / садоводство</option>
+                            <option value="selhoz">Сельхозназначение</option>
+                            <option value="commerce">Коммерческое</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Дополнительные поля для коммерции -->
+                <div id="commerceFields" style="display:none;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Тип помещения</label>
+                            <select id="inputCommerceType">
+                                <option value="">Не указано</option>
+                                <option value="office">Офис</option>
+                                <option value="shop">Магазин / торговая точка</option>
+                                <option value="warehouse">Склад</option>
+                                <option value="production">Производство</option>
+                                <option value="restaurant">Ресторан / кафе</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Этаж</label>
+                            <input type="number" id="inputCommerceFloor" min="1" placeholder="Напр: 1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Цена (сом)</label>
+                        <input type="number" id="inputPrice" placeholder="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Площадь (м²)</label>
+                        <input type="number" id="inputArea" placeholder="0" required>
+                    </div>
+                </div>
+
+                <div class="form-group" style="position: relative;">
+                    <label>Адрес (Начните вводить или поставьте точку на карте)</label>
+                    
+                    <input type="text" id="inputAddress" placeholder="Например: Ош, улица Ленина" required autocomplete="off">
+                    
+                    <ul id="suggestions" class="suggestions-list"></ul>
+                    
+                    <div id="map-picker" class="map-container"></div>
+                    <small style="color: #7f8c8d;">Клик по карте автоматически заполнит адрес.</small>
+                    
+                    <input type="hidden" id="inputLat">
+                    <input type="hidden" id="inputLng">
+                </div>
+
+                <div class="form-group">
+                    <label>Фотографии объекта (Макс. 5)</label>
+                    <input type="file" id="inputImageFile" accept="image/*" multiple style="padding: 10px; background: #f9f9f9; border: 1px dashed #ccc;">
+                    <div id="imagePreviewContainer" style="margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap;"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Описание</label>
+                    <textarea id="inputDesc" rows="4" placeholder="Расскажите подробнее..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Основной номер</label>
+                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                        <input type="text" id="inputPhone" readonly style="background:#f5f5f5; cursor:not-allowed; flex:1; min-width:160px;">
+                        <select id="inputPhoneType" style="width:175px;">
+                            <option value="both">📞 Звонок + WhatsApp</option>
+                            <option value="call">📞 Только звонок</option>
+                            <option value="whatsapp">💬 Только WhatsApp</option>
+                        </select>
+                    </div>
+                    <small style="color:#999;">Номер привязан к аккаунту. Выберите способ связи.</small>
+                </div>
+
+                <button type="submit" class="btn-submit">Опубликовать</button>
+            </form>
+        </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно выбора пакета размещения -->
+    <div id="packageModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:3000; align-items:flex-start; justify-content:center; overflow-y:auto; padding:30px 16px;">
+        <div style="background:white; border-radius:22px; padding:36px 32px; max-width:680px; width:100%; position:relative; margin:auto; box-shadow:0 24px 60px rgba(0,0,0,0.25);">
+            <button class="pkg-close" style="position:absolute;top:14px;right:18px;background:none;border:none;font-size:1.8rem;cursor:pointer;color:#bbb;line-height:1;">&times;</button>
+            <h3 style="margin:0 0 6px; text-align:center; color:#1a2b3c; font-size:1.4rem;">Выберите пакет размещения</h3>
+            <p style="text-align:center; color:#888; margin:0 0 28px; font-size:0.95rem;">Объявление готово — выберите как его разместить</p>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:16px;">
+
+                <!-- СТАНДАРТ -->
+                <div style="border:2px solid #e0e0e0; border-radius:16px; padding:24px 18px; text-align:center; display:flex; flex-direction:column;">
+                    <div style="font-size:2.2rem; margin-bottom:10px;">🆓</div>
+                    <div style="font-weight:700; font-size:1.05rem; color:#1a2b3c; margin-bottom:4px;">Стандарт</div>
+                    <div style="color:#27ae60; font-size:1.5rem; font-weight:800; margin-bottom:14px;">Бесплатно</div>
+                    <ul style="text-align:left; font-size:0.82rem; color:#666; list-style:none; padding:0; margin:0 0 18px; flex:1; line-height:1.7;">
+                        <li>✔ Размещение в разделе</li>
+                        <li>✔ Публикация после модерации</li>
+                        <li style="color:#bbb;">✗ На главной странице</li>
+                        <li style="color:#bbb;">✗ VIP-значок</li>
+                    </ul>
+                    <button class="btn-submit" data-pkg="free" style="margin:0;">Выбрать</button>
+                </div>
+
+                <!-- НА ГЛАВНУЮ -->
+                <div style="border:2px solid #3498db; border-radius:16px; padding:24px 18px; text-align:center; background:#f0f8ff; display:flex; flex-direction:column; position:relative;">
+                    <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%); background:#3498db; color:white; font-size:0.75rem; font-weight:700; padding:3px 12px; border-radius:20px;">ПОПУЛЯРНО</div>
+                    <div style="font-size:2.2rem; margin-bottom:10px;">⭐</div>
+                    <div style="font-weight:700; font-size:1.05rem; color:#1a2b3c; margin-bottom:4px;">На главную</div>
+                    <div style="color:#2980b9; font-size:1.5rem; font-weight:800; margin-bottom:14px;">499 сом</div>
+                    <ul style="text-align:left; font-size:0.82rem; color:#666; list-style:none; padding:0; margin:0 0 18px; flex:1; line-height:1.7;">
+                        <li>✔ Всё из Стандарта</li>
+                        <li>✔ Вывод на главной странице</li>
+                        <li>✔ В 3× больше просмотров</li>
+                        <li style="color:#bbb;">✗ VIP-значок</li>
+                    </ul>
+                    <button class="btn-submit" data-pkg="featured" style="margin:0; background:linear-gradient(135deg,#3498db,#2980b9);">Выбрать</button>
+                </div>
+
+                <!-- VIP -->
+                <div style="border:2px solid #f39c12; border-radius:16px; padding:24px 18px; text-align:center; background:#fffbf0; display:flex; flex-direction:column;">
+                    <div style="font-size:2.2rem; margin-bottom:10px;">💎</div>
+                    <div style="font-weight:700; font-size:1.05rem; color:#1a2b3c; margin-bottom:4px;">VIP</div>
+                    <div style="color:#e67e22; font-size:1.5rem; font-weight:800; margin-bottom:14px;">999 сом</div>
+                    <ul style="text-align:left; font-size:0.82rem; color:#666; list-style:none; padding:0; margin:0 0 18px; flex:1; line-height:1.7;">
+                        <li>✔ Размещение в разделе</li>
+                        <li>✔ 💎 Золотая рамка VIP</li>
+                        <li>✔ Подъём в поиске ~7 дней</li>
+                        <li>✔ VIP-значок на карточке</li>
+                        <li style="color:#bbb;">✗ На главной странице</li>
+                    </ul>
+                    <button class="btn-submit" data-pkg="vip" style="margin:0; background:linear-gradient(135deg,#f39c12,#e67e22);">Выбрать</button>
+                </div>
+
+            </div>
+            <p style="font-size:0.78rem; color:#bbb; margin:18px 0 0; text-align:center;">Платные пакеты активируются после подтверждения оплаты администратором. Реквизиты для оплаты придут на ваш номер.</p>
+        </div>
+    </div>
+
+    <!-- Модальное окно демо-оплаты -->
+    <div id="paymentModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:3100; align-items:center; justify-content:center; padding:20px;">
+        <div style="background:white; border-radius:22px; padding:36px 28px; max-width:400px; width:100%; position:relative; box-shadow:0 24px 60px rgba(0,0,0,0.3);">
+
+            <!-- Шаг 1: Форма карты -->
+            <div id="payStep1">
+                <button id="payModalClose" style="position:absolute;top:12px;right:16px;background:none;border:none;font-size:1.9rem;cursor:pointer;color:#ccc;line-height:1;">&times;</button>
+                <div style="text-align:center; margin-bottom:22px;">
+                    <div style="font-size:2.8rem; margin-bottom:8px;">💳</div>
+                    <h3 style="margin:0 0 4px; color:#1a2b3c; font-size:1.25rem;">Оплата пакета</h3>
+                    <div id="payAmount" style="color:#e67e22; font-size:1.5rem; font-weight:800; margin-top:4px;"></div>
+                    <div id="payPkgName" style="color:#999; font-size:0.82rem; margin-top:3px;"></div>
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:0.83rem; color:#555; font-weight:600; margin-bottom:6px;">Номер карты</label>
+                    <input id="demoCardNum" type="text" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000"
+                           style="width:100%; padding:13px 14px; border:2px solid #e8e8e8; border-radius:10px; font-size:1rem; letter-spacing:2px; box-sizing:border-box; outline:none; transition:border 0.2s;">
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:22px;">
+                    <div>
+                        <label style="display:block; font-size:0.83rem; color:#555; font-weight:600; margin-bottom:6px;">Срок действия</label>
+                        <input id="demoCardExp" type="text" inputmode="numeric" maxlength="5" placeholder="MM/YY"
+                               style="width:100%; padding:13px 14px; border:2px solid #e8e8e8; border-radius:10px; font-size:1rem; box-sizing:border-box; outline:none; transition:border 0.2s;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.83rem; color:#555; font-weight:600; margin-bottom:6px;">CVV</label>
+                        <input id="demoCardCvv" type="text" inputmode="numeric" maxlength="3" placeholder="000"
+                               style="width:100%; padding:13px 14px; border:2px solid #e8e8e8; border-radius:10px; font-size:1rem; box-sizing:border-box; outline:none; transition:border 0.2s;">
+                    </div>
+                </div>
+                <button id="paySubmitBtn" class="btn-submit" style="width:100%; margin:0; padding:14px;">Оплатить</button>
+                <p style="text-align:center; font-size:0.75rem; color:#bbb; margin:10px 0 0;">🔒 Демо-режим · Реальные деньги не списываются</p>
+            </div>
+
+            <!-- Шаг 2: Обработка -->
+            <div id="payStep2" style="display:none; text-align:center; padding:30px 0;">
+                <div style="width:52px; height:52px; border:4px solid #eee; border-top-color:#ff7f50; border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 20px;"></div>
+                <p style="color:#555; font-size:1rem; margin:0;">Обработка платежа...</p>
+            </div>
+
+            <!-- Шаг 3: Успех -->
+            <div id="payStep3" style="display:none; text-align:center; padding:20px 0;">
+                <div style="font-size:4rem; margin-bottom:12px;">✅</div>
+                <h3 style="color:#27ae60; margin:0 0 8px; font-size:1.3rem;">Оплата прошла!</h3>
+                <p style="color:#666; font-size:0.9rem; margin:0;">Публикуем объявление...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
